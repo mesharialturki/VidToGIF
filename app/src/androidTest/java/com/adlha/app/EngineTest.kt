@@ -30,6 +30,7 @@ import com.adlha.app.model.Transition
 import com.adlha.app.data.MediaImport
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -328,6 +329,19 @@ class EngineTest {
     }
 
     /* ------------------------------------- GIF ------------------------------------- */
+
+    @Test fun thumbnailsLoadForEveryKindOfClip() = runBlocking {
+        val thumbs = com.adlha.app.engine.Thumbnails(TestMedia.context)
+        val names = listOf("real-h264-1072x1920.mp4", "real-hevc-oneplus.mp4", "landscape.mp4", "rotated-phone.mp4", "sixty-fps.mp4", "very-short.mp4")
+        for (name in names) for (size in listOf(120, 240)) {
+            val clip = TestMedia.clip(name)
+            val bitmap = thumbs.frame(clip.uri, clip.kind, clip.trimStartUs, size)
+            assertNotNull("thumbnail for $name at $size", bitmap)
+            assertTrue("$name thumbnail fits $size (${bitmap!!.width}x${bitmap.height})", maxOf(bitmap.width, bitmap.height) <= size + 2)
+            if (size == 240) TestMedia.save(bitmap, "thumb-$name.png")
+        }
+        thumbs.release()
+    }
 
     @Test fun gifExport() {
         val result = runBlocking { exporter.exportGif(Project(clips = listOf(clip("patches.mp4"))), GifExportSettings(320, 10)) {} }

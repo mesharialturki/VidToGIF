@@ -80,7 +80,11 @@ data class EditorUiState(
     val export: ExportState = ExportState.Idle,
     /** A short message for the user (shown as a snackbar), e.g. "Clip split". */
     val message: String? = null,
-)
+) {
+    val selectedClip: Clip? get() = (selection as? Selection.OfClip)?.let { s -> project.clips.firstOrNull { it.id == s.id } }
+    val selectedLayer: Layer? get() = (selection as? Selection.OfLayer)?.let { ProjectEdits.findLayer(project, it.id) }
+    val selectedAudio: AudioTrack? get() = (selection as? Selection.OfAudio)?.let { s -> project.audioTracks.firstOrNull { it.id == s.id } }
+}
 
 @UnstableApi
 class EditorViewModel(application: Application, projectId: String) : AndroidViewModel(application) {
@@ -99,7 +103,10 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
     private val _state = MutableStateFlow(EditorUiState(project = history.current))
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
 
-    val player: CompositionPlayer = CompositionPlayer.Builder(application).build().apply {
+    val player: CompositionPlayer = CompositionPlayer.Builder(application)
+        // Keeps the last frame so it can be redrawn with new effect settings while paused.
+        .experimentalSetEnableReplayableCache(true)
+        .build().apply {
         addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _state.update { it.copy(isPlaying = isPlaying) }
@@ -235,6 +242,14 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
         if (!player.isPlaying) runCatching { player.experimentalRedrawLastFrame() }
     }
 
+    /** Redraws the paused frame after the preview's size changed (e.g. a panel opened). */
+    fun onPreviewResized() {
+        viewModelScope.launch {
+            delay(80)
+            redrawIfPaused()
+        }
+    }
+
     fun togglePlay() {
         if (player.isPlaying) {
             player.pause()
@@ -271,9 +286,10 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
 
     private fun toast(message: String) = _state.update { it.copy(message = message) }
 
-    val selectedClip: Clip? get() = (_state.value.selection as? Selection.OfClip)?.let { s -> project.clips.firstOrNull { it.id == s.id } }
-    val selectedLayer: Layer? get() = (_state.value.selection as? Selection.OfLayer)?.let { ProjectEdits.findLayer(project, it.id) }
-    val selectedAudio: AudioTrack? get() = (_state.value.selection as? Selection.OfAudio)?.let { s -> project.audioTracks.firstOrNull { it.id == s.id } }
+    // For actions. UI code reads the same from [EditorUiState] so it redraws when they change.
+    val selectedClip: Clip? get() = _state.value.selectedClip
+    val selectedLayer: Layer? get() = _state.value.selectedLayer
+    val selectedAudio: AudioTrack? get() = _state.value.selectedAudio
 
     /** Selects the clip under the playhead (the "Edit" tool) and optionally opens a panel. */
     fun selectClipAtPlayhead(panel: Panel = Panel.NONE) {

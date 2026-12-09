@@ -12,7 +12,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -152,9 +154,13 @@ class UiFlowTest {
         tool("Close")
         val whiteBefore = countPixels(previewPixels(), 0.6f, 0.9f) { Color.red(it) > 245 && Color.green(it) > 245 && Color.blue(it) > 245 }
         tool("Text")
-        compose.onNodeWithTag("text:input").performTextReplacement("Hello from the test")
+        compose.onNodeWithTag("text:input").performTextClearance()
+        compose.onNodeWithTag("text:input").performTextInput("Hello from the test")
         compose.onNodeWithTag("panel:done").performClick()
-        waitFor(what = "text layer on the timeline") { nodes("layer:").fetchSemanticsNodes().isNotEmpty() }
+        waitFor(what = "the typed text on the timeline") {
+            compose.onAllNodes(hasText("Hello from the test", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertTrue("old placeholder text is gone", compose.onAllNodes(hasText("Your text", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         // The white outlined text is drawn on the preview (default position: lower part).
         waitFor(10_000, "text visible on the preview") {
             countPixels(previewPixels(), 0.6f, 0.9f) { Color.red(it) > 245 && Color.green(it) > 245 && Color.blue(it) > 245 } > whiteBefore + 200
@@ -164,7 +170,15 @@ class UiFlowTest {
         // 7. Filter on the clip under the playhead.
         tool("Close")
         tool("Filters")
+        // Each filter tile shows a picture of the clip.
+        waitFor(10_000, "filter tiles show the clip") { compose.onAllNodesWithTag("filter-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("filter:vivid").performClick()
+        // The paused preview redraws with the filter instead of going black.
+        Thread.sleep(1_500)
+        val px = previewPixels()
+        val lit = countPixels(px, 0.05f, 0.95f) { Color.red(it) + Color.green(it) + Color.blue(it) > 60 }
+        val all = countPixels(px, 0.05f, 0.95f) { true }
+        assertTrue("preview is not black after choosing a filter ($lit of $all lit)", lit > all / 4)
         screenshot("filter-vivid")
         compose.onNodeWithTag("panel:done").performClick()
 
@@ -202,6 +216,7 @@ class UiFlowTest {
         // 10. Home, where the project is listed as a draft.
         compose.onNodeWithTag("editor:home").performClick()
         waitFor(what = "draft on Home") { nodes("draft:").fetchSemanticsNodes().isNotEmpty() }
+        waitFor(10_000, "draft has a thumbnail") { compose.onAllNodesWithTag("draft-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         screenshot("home-with-draft")
         assertEquals(1, nodes("draft:").fetchSemanticsNodes().size)
     }

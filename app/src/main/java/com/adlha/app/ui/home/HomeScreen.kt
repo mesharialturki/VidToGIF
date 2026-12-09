@@ -176,7 +176,7 @@ private fun DraftCard(project: Project, thumbnails: Thumbnails, onOpen: () -> Un
         Box(Modifier.size(72.dp).clip(RoundedCornerShape(12.dp)).background(AppColors.SurfaceHigh), contentAlignment = Alignment.Center) {
             val bitmap = thumb
             if (bitmap != null) {
-                Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().testTag("draft-thumb"))
             } else {
                 Icon(Icons.Default.Movie, contentDescription = null, tint = AppColors.TextDim)
             }

@@ -40,9 +40,20 @@ class Thumbnails(private val context: Context) {
             }
         } else {
             val retriever = retrievers.getOrPut(uri) { MediaMetadataRetriever().apply { setDataSource(context, Uri.parse(uri)) } }
-            retriever.getScaledFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, sizePx, sizePx)
+            // Some files have no key frame exactly at the start, so try nearby times and a plain decode too.
+            sequenceOf(timeUs, timeUs + 500_000, timeUs + 1_000_000).firstNotNullOfOrNull { t ->
+                runCatching { retriever.getScaledFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, sizePx, sizePx) }.getOrNull()
+                    ?: runCatching { retriever.getFrameAtTime(t, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { scaleDown(it, sizePx) } }.getOrNull()
+            }
         }
-    }.getOrNull()
+    }.onFailure { retrievers.remove(uri)?.let { r -> runCatching { r.release() } } }.getOrNull()
+
+    private fun scaleDown(frame: Bitmap, sizePx: Int): Bitmap {
+        val scale = sizePx.toFloat() / maxOf(frame.width, frame.height)
+        if (scale >= 1f) return frame
+        return Bitmap.createScaledBitmap(frame, (frame.width * scale).toInt().coerceAtLeast(1), (frame.height * scale).toInt().coerceAtLeast(1), true)
+            .also { if (it !== frame) frame.recycle() }
+    }
 
     fun release() {
         retrievers.values.forEach { runCatching { it.release() } }

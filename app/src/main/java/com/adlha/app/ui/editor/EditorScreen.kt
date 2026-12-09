@@ -197,7 +197,7 @@ private fun PlaybackBar(viewModel: EditorViewModel, onAddClips: () -> Unit) {
             )
         }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            val layer = viewModel.selectedLayer
+            val layer = state.selectedLayer
             if (layer != null) {
                 val hasKeyframe = Keyframes.keyframeNear(layer.keyframes, state.positionUs - layer.startUs) != null
                 Row(

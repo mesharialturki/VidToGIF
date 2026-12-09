@@ -88,7 +88,7 @@ fun EditorToolbar(viewModel: EditorViewModel, state: EditorUiState, pickers: Edi
             }
 
             is Selection.OfLayer -> {
-                val layer = viewModel.selectedLayer
+                val layer = state.selectedLayer
                 ToolButton(Icons.Default.Close, "Close", { viewModel.select(Selection.None) }, tint = AppColors.TextDim)
                 if (layer is TextLayer) {
                     ToolButton(Icons.Default.Keyboard, "Edit text", { open(Panel.TEXT) })

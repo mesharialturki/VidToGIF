@@ -85,18 +85,18 @@ fun EditorPanel(viewModel: EditorViewModel, state: EditorUiState, pickers: Edito
     Column(Modifier.fillMaxWidth().background(AppColors.Surface).padding(bottom = 10.dp).testTag("panel:${state.panel}")) {
         when (state.panel) {
             Panel.NONE -> Unit
-            Panel.SPEED -> SpeedPanel(viewModel, done)
-            Panel.VOLUME -> VolumePanel(viewModel, done)
-            Panel.FILTERS -> FiltersPanel(viewModel, done)
-            Panel.ADJUST -> AdjustPanel(viewModel, done)
+            Panel.SPEED -> SpeedPanel(viewModel, state, done)
+            Panel.VOLUME -> VolumePanel(viewModel, state, done)
+            Panel.FILTERS -> FiltersPanel(viewModel, state, done)
+            Panel.ADJUST -> AdjustPanel(viewModel, state, done)
             Panel.TRANSITION -> TransitionPanel(viewModel, state, done)
             Panel.CANVAS -> CanvasPanel(viewModel, state, done)
-            Panel.TEXT -> TextPanel(viewModel, done)
-            Panel.TEXT_STYLE -> TextStylePanel(viewModel, done)
+            Panel.TEXT -> TextPanel(viewModel, state, done)
+            Panel.TEXT_STYLE -> TextStylePanel(viewModel, state, done)
             Panel.STICKERS -> StickersPanel(viewModel, pickers, done)
             Panel.AUDIO -> AudioPanel(viewModel, state, pickers, done)
-            Panel.FADE -> FadePanel(viewModel, done)
-            Panel.GREEN_SCREEN -> GreenScreenPanel(viewModel, done)
+            Panel.FADE -> FadePanel(viewModel, state, done)
+            Panel.GREEN_SCREEN -> GreenScreenPanel(viewModel, state, done)
             Panel.OPACITY -> OpacityPanel(viewModel, state, done)
         }
     }
@@ -131,8 +131,8 @@ private fun GestureSlider(
 
 @UnstableApi
 @Composable
-private fun SpeedPanel(viewModel: EditorViewModel, done: () -> Unit) {
-    val clip = viewModel.selectedClip ?: return
+private fun SpeedPanel(viewModel: EditorViewModel, state: EditorUiState, done: () -> Unit) {
+    val clip = state.selectedClip ?: return
     PanelHeader("Speed", done)
     GestureSlider(viewModel, "Speed", clip.speed, 0.25f..4f, "%.2f×".format(clip.speed)) { v ->
         viewModel.updateSelectedClip(final = false) { it.copy(speed = (v * 20).roundToInt() / 20f) }
@@ -152,11 +152,11 @@ private fun SpeedPanel(viewModel: EditorViewModel, done: () -> Unit) {
 
 @UnstableApi
 @Composable
-private fun VolumePanel(viewModel: EditorViewModel, done: () -> Unit) {
+private fun VolumePanel(viewModel: EditorViewModel, state: EditorUiState, done: () -> Unit) {
     PanelHeader("Volume", done)
-    val clip = viewModel.selectedClip
-    val overlay = viewModel.selectedLayer as? OverlayVideo
-    val audio = viewModel.selectedAudio
+    val clip = state.selectedClip
+    val overlay = state.selectedLayer as? OverlayVideo
+    val audio = state.selectedAudio
     val volume = clip?.volume ?: overlay?.volume ?: audio?.volume ?: return
     fun set(v: Float, final: Boolean) {
         when {
@@ -181,6 +181,7 @@ private fun composeColorMatrix(m: FloatArray) = ColorMatrix(
         when {
             row == 3 -> if (col == 3) 1f else 0f
             col == 4 -> m[12 + row] * 255f
+            col == 3 -> 0f
             else -> m[col * 4 + row]
         }
     },
@@ -188,10 +189,10 @@ private fun composeColorMatrix(m: FloatArray) = ColorMatrix(
 
 @UnstableApi
 @Composable
-private fun FiltersPanel(viewModel: EditorViewModel, done: () -> Unit) {
-    val clip = viewModel.selectedClip ?: return
+private fun FiltersPanel(viewModel: EditorViewModel, state: EditorUiState, done: () -> Unit) {
+    val clip = state.selectedClip ?: return
     PanelHeader("Filters", done)
-    val thumb by produceState<Bitmap?>(null, clip.uri) { value = viewModel.thumbnails.frame(clip.uri, clip.kind, clip.trimStartUs, 160) }
+    val thumb by produceState<Bitmap?>(null, clip.uri) { value = viewModel.thumbnails.frame(clip.uri, clip.kind, clip.trimStartUs, 120) }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Filters.presets.forEach { preset ->
             val selected = clip.filter == preset.id
@@ -211,7 +212,7 @@ private fun FiltersPanel(viewModel: EditorViewModel, done: () -> Unit) {
                 ) {
                     thumb?.let {
                         Image(
-                            it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(),
+                            it.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().testTag("filter-thumb"),
                             colorFilter = ColorFilter.colorMatrix(composeColorMatrix(Filters.matrix(preset.id, 1f, Adjustments()))),
                         )
                     }
@@ -248,8 +249,8 @@ private enum class AdjustKind(val label: String, val get: (Adjustments) -> Float
 
 @UnstableApi
 @Composable
-private fun AdjustPanel(viewModel: EditorViewModel, done: () -> Unit) {
-    val clip = viewModel.selectedClip ?: return
+private fun AdjustPanel(viewModel: EditorViewModel, state: EditorUiState, done: () -> Unit) {
+    val clip = state.selectedClip ?: return
     var kind by remember { mutableStateOf(AdjustKind.BRIGHTNESS) }
     PanelHeader("Adjust", done)
     ChipRow {
@@ -277,7 +278,7 @@ private fun signed(v: Float): String {
 @UnstableApi
 @Composable
 private fun TransitionPanel(viewModel: EditorViewModel, state: EditorUiState, done: () -> Unit) {
-    val clip = viewModel.selectedClip ?: return
+    val clip = state.selectedClip ?: return
     val index = state.project.clips.indexOf(clip)
     PanelHeader("Transition into clip ${index + 1}", done)
     if (index <= 0) {
@@ -319,8 +320,8 @@ private fun SectionLabel(text: String) {
 
 @UnstableApi
 @Composable
-private fun TextPanel(viewModel: EditorViewModel, done: () -> Unit) {
-    val layer = viewModel.selectedLayer as? TextLayer ?: return
+private fun TextPanel(viewModel: EditorViewModel, state: EditorUiState, done: () -> Unit) {
+    val layer = state.selectedLayer as? TextLayer ?: return
     PanelHeader("Text", done)
     OutlinedTextField(
         value = layer.text,
@@ -338,8 +339,8 @@ val PALETTE = listOf(
 
 @UnstableApi
 @Composable
-private fun TextStylePanel(viewModel: EditorViewModel, done: () -> Unit) {
-    val layer = viewModel.selectedLayer as? TextLayer ?: return
+private fun TextStylePanel(viewModel: EditorViewModel, state: EditorUiState, done: () -> Unit) {
+    val layer = state.selectedLayer as? TextLayer ?: return
     PanelHeader("Style", done)
     ChipRow { FontStyle.entries.forEach { f -> Chip(f.label, layer.font == f, { viewModel.updateText { it.copy(font = f) } }) } }
     Spacer(Modifier.height(6.dp))
@@ -407,7 +408,7 @@ private fun StickersPanel(viewModel: EditorViewModel, pickers: EditorPickers, do
 @UnstableApi
 @Composable
 private fun OpacityPanel(viewModel: EditorViewModel, state: EditorUiState, done: () -> Unit) {
-    val layer = viewModel.selectedLayer ?: return
+    val layer = state.selectedLayer ?: return
     PanelHeader("Opacity", done)
     val opacity = Keyframes.transformAt(layer, state.positionUs).opacity
     GestureSlider(viewModel, "Opacity", opacity, 0f..1f, "${(opacity * 100).roundToInt()}%") { v -> viewModel.setSelectedLayerOpacity(v, final = false) }
@@ -420,8 +421,8 @@ private fun OpacityPanel(viewModel: EditorViewModel, state: EditorUiState, done:
 
 @UnstableApi
 @Composable
-private fun GreenScreenPanel(viewModel: EditorViewModel, done: () -> Unit) {
-    val overlay = viewModel.selectedLayer as? OverlayVideo ?: return
+private fun GreenScreenPanel(viewModel: EditorViewModel, state: EditorUiState, done: () -> Unit) {
+    val overlay = state.selectedLayer as? OverlayVideo ?: return
     val key = overlay.chromaKey
     PanelHeader("Green screen", done)
     ChipRow {
@@ -495,8 +496,8 @@ private fun AudioPanel(viewModel: EditorViewModel, state: EditorUiState, pickers
 
 @UnstableApi
 @Composable
-private fun FadePanel(viewModel: EditorViewModel, done: () -> Unit) {
-    val track = viewModel.selectedAudio ?: return
+private fun FadePanel(viewModel: EditorViewModel, state: EditorUiState, done: () -> Unit) {
+    val track = state.selectedAudio ?: return
     PanelHeader("Fade", done)
     val maxFade = (track.durationUs / 2 / 1_000_000f).coerceIn(0.1f, 5f)
     GestureSlider(viewModel, "Fade in", track.fadeInUs / 1_000_000f, 0f..maxFade, "%.1f s".format(track.fadeInUs / 1_000_000f)) { v ->

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -54,7 +55,7 @@ fun PreviewArea(viewModel: EditorViewModel, state: EditorUiState, modifier: Modi
     val touchSlop = LocalViewConfiguration.current.touchSlop
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        Box(Modifier.aspectRatio(aspect).background(Color.Black).testTag("preview")) {
+        Box(Modifier.aspectRatio(aspect).background(Color.Black).onSizeChanged { viewModel.onPreviewResized() }.testTag("preview")) {
             if (project.clips.isNotEmpty()) PlayerSurface(player = viewModel.player, modifier = Modifier.fillMaxSize())
 
             Canvas(
@@ -66,7 +67,7 @@ fun PreviewArea(viewModel: EditorViewModel, state: EditorUiState, modifier: Modi
                             val s = currentState.value
                             val area = Size(size.width.toFloat(), size.height.toFloat())
                             val hit = layerAt(viewModel, s, down.position, area)
-                            val selected = viewModel.selectedLayer
+                            val selected = s.selectedLayer
                             // Dragging works on the selected layer, or on a layer the finger lands on.
                             val target = when {
                                 selected != null && hit?.id == selected.id -> selected
@@ -86,7 +87,7 @@ fun PreviewArea(viewModel: EditorViewModel, state: EditorUiState, modifier: Modi
                                 if (moved && target != null) {
                                     if (!transforming) {
                                         transforming = true
-                                        if (viewModel.selectedLayer?.id != target.id) viewModel.select(Selection.OfLayer(target.id))
+                                        if (s.selectedLayer?.id != target.id) viewModel.select(Selection.OfLayer(target.id))
                                         viewModel.pause()
                                         viewModel.beginGesture()
                                     }
@@ -107,7 +108,7 @@ fun PreviewArea(viewModel: EditorViewModel, state: EditorUiState, modifier: Modi
                         }
                     },
             ) {
-                val layer = viewModel.selectedLayer ?: return@Canvas
+                val layer = state.selectedLayer ?: return@Canvas
                 if (!layer.isVisibleAt(state.positionUs)) return@Canvas
                 val box = layerBox(viewModel, layer, state.positionUs, size) ?: return@Canvas
                 rotate(box.rotation, pivot = box.center) {
