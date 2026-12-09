@@ -13,7 +13,7 @@ PID=$(adb shell pidof com.gifstudio.app | tr -d '\r')
 echo "App process: $PID"
 adb forward tcp:9222 "localabstract:webview_devtools_remote_${PID}"
 
-node tests/android/smoke-test.mjs test-videos/clip-1.mp4 test-videos/clip-2.mp4 "$OUT"
+node tests/android/smoke-test.mjs tests/android/fixtures/clip-1.mp4 tests/android/fixtures/clip-2.mp4 "$OUT"
 STATUS=$?
 
 adb shell 'ls -la "/sdcard/Pictures/GIF Studio" "/sdcard/Movies/GIF Studio"' 2>&1 | tee "$OUT/gallery.txt"
