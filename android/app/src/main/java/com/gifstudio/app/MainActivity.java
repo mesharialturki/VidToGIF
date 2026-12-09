@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.ContentValues;
+import android.content.pm.ApplicationInfo;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -49,6 +50,11 @@ public class MainActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        // Lets automated tests (and developers) inspect debug builds with Chrome DevTools.
+        if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
 
         web = new WebView(this);
         web.setBackgroundColor(0xFF050B1E);
