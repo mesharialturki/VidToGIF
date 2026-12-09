@@ -108,7 +108,7 @@ class ProjectEditsTest {
         assertEquals(3 * s, moved.keyframes[1].timeUs) // relative to layer start
         val removed = ProjectEdits.toggleKeyframe(ProjectEdits.toggleKeyframe(moved, 4 * s), 1 * s)
         assertTrue(removed.keyframes.isEmpty())
-        assertEquals(0.9f, removed.transform.x) // keeps the pose of the last keyframe removed
+        assertEquals(0.5f, removed.transform.x) // keeps the pose of the last keyframe removed (the one at 1 s)
     }
 
     @Test fun audioIsTrimmedToTheVideo() {

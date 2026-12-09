@@ -33,7 +33,7 @@ object Filters {
         Preset("dreamy", "Dreamy", Look(brightness = 0.06f, contrast = 0.85f, saturation = 1.15f, fade = 0.25f, tint = 0.6f)),
         Preset("fade", "Fade", Look(fade = 0.55f, saturation = 0.8f)),
         Preset("vintage", "Vintage", Look(sepia = 0.35f, fade = 0.4f, contrast = 0.95f, warmth = 0.2f)),
-        Preset("film", "Film", Look(fade = 0.25f, warmth = 0.25f, contrast = 1.06f, saturation = 0.9f)),
+        Preset("film", "Film", Look(fade = 0.35f, warmth = 0.25f, saturation = 0.9f)),
         Preset("sepia", "Sepia", Look(sepia = 1f, contrast = 1.05f)),
         Preset("bw", "B&W", Look(saturation = 0f, contrast = 1.15f)),
         Preset("noir", "Noir", Look(saturation = 0f, contrast = 1.5f, brightness = -0.04f)),

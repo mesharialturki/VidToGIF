@@ -5,6 +5,7 @@ import android.graphics.ImageDecoder
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import com.videoeditor.app.model.MediaKind
 import com.videoeditor.app.model.ProjectEdits
 
@@ -23,7 +24,9 @@ object MediaProbe {
     /** Reads a video, photo or audio file. Returns null if this device can't read it. */
     fun probe(context: Context, uri: Uri): MediaInfo? = runCatching {
         val name = displayName(context, uri)
-        val mime = context.contentResolver.getType(uri).orEmpty()
+        val mime = context.contentResolver.getType(uri)
+            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(MimeTypeMap.getFileExtensionFromUrl(uri.toString()).lowercase())
+            ?: ""
         if (mime.startsWith("image/")) probeImage(context, uri, name) else probeMedia(context, uri, name)
     }.getOrNull()
 

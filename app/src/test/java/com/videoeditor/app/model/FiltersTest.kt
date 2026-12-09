@@ -64,8 +64,9 @@ class FiltersTest {
         assertTrue(luma(apply(Filters.NONE, grey, adjust = Adjustments(brightness = 0.5f))) > luma(grey))
         assertTrue(luma(apply(Filters.NONE, grey, adjust = Adjustments(brightness = -0.5f))) < luma(grey))
         assertTrue(saturation(apply(Filters.NONE, sky, adjust = Adjustments(saturation = -1f))) < 0.001f)
-        val contrast = apply(Filters.NONE, skin, adjust = Adjustments(contrast = 0.5f))
-        assertTrue(contrast[0] > skin[0] && contrast[2] < skin[2])
+        val warmSkin = floatArrayOf(0.85f, 0.62f, 0.3f)
+        val contrast = apply(Filters.NONE, warmSkin, adjust = Adjustments(contrast = 0.5f))
+        assertTrue(contrast[0] > warmSkin[0] && contrast[2] < warmSkin[2]) // brights brighter, darks darker
         assertTrue(apply(Filters.NONE, grey, adjust = Adjustments(warmth = 1f)).let { it[0] > it[2] })
         assertTrue(apply(Filters.NONE, grey, adjust = Adjustments(tint = 1f)).let { it[1] < it[0] })
     }
