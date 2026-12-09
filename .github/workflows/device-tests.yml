@@ -8,8 +8,11 @@ on:
   workflow_dispatch:
     inputs:
       test_class:
-        description: "Only run this class (e.g. com.videoeditor.app.EngineTest); empty = all"
+        description: "Only run this class (e.g. com.adlha.app.EngineTest); empty = all"
         required: false
+
+permissions:
+  contents: write # publishes test screenshots to the test-results branch
 
 jobs:
   emulator:
@@ -52,3 +55,13 @@ jobs:
         with:
           name: device-test-output
           path: device-test-output/
+
+      - name: Publish screenshots and frames to the test-results branch
+        if: always()
+        run: |
+          [ -d device-test-output ] || exit 0
+          cd device-test-output
+          tail -c 3000000 logcat.txt > logcat-tail.txt 2>/dev/null; rm -f logcat.txt
+          git init -q && git checkout -q -b test-results
+          git add -A && git -c user.name="ci" -c user.email="ci@users.noreply.github.com" commit -qm "Device test output, run ${{ github.run_id }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" test-results

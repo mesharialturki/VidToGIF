@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.videoeditor.app"
+    namespace = "com.adlha.app"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.videoeditor.app"
+        applicationId = "com.adlha.app"
         minSdk = 29
         targetSdk = 36
         versionCode = 3

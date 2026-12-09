@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "VideoEditor"
+rootProject.name = "Adlha"
 include(":app")

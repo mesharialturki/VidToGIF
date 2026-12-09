@@ -1,102 +1,70 @@
-# GIF Studio
+# Adlha
 
-Turn videos into GIFs and edit them on your phone: **merge clips** (e.g. Snapchat's split
-recordings), trim, crop, zoom, 14 filters, colour adjustments, captions, images/stickers,
-speed and boomerang. Save as a high-quality GIF or MP4 video.
+A video editor for Android: merge clips (e.g. Snapchat's split recordings), trim, split, speed,
+volume, rotate and mirror, transitions, canvas shapes with a blurred background, filters and
+colour adjustments, text and stickers with keyframe animation, picture-in-picture and green screen,
+music and voiceover, undo/redo and auto-saved drafts. Export to MP4 (up to 4K, 24/30/60 fps) or GIF,
+straight into the Gallery.
 
-The same editor runs in two places:
+Built with Kotlin, Jetpack Compose and [Media3](https://developer.android.com/media/media3)
+(CompositionPlayer for the live preview, Transformer for export — the same composition drives both,
+so the preview matches the result). Requires Android 10+.
 
-- **Web** – open `web/index.html` from any web server (works on iPhone and Android browsers).
-- **Android app** – a small native shell around the same files, built automatically into an APK.
+## Get the app
 
-## Get the Android app
-
-Every push to `main` runs the **Build APK** workflow. When it finishes, open
-**Releases** on GitHub and download **GIF-Studio.apk** on your phone.
-
-To install: open the APK, allow "install unknown apps" for your browser or Files app if
-asked, then tap **Install**. Requires Android 10 or newer.
+Every push to `main` builds the APK (**Build & test** workflow). Download it from the run, or from
+**Releases**.
 
 ## Project structure
 
 ```
-.
-├── web/                         The editor (HTML, CSS, JavaScript modules) — single source of truth
-│   ├── index.html               Page markup
-│   ├── icon.svg                 App icon
-│   ├── css/app.css              All styles (design tokens at the top)
-│   ├── fonts/                   Outfit font files, bundled so it works offline
-│   └── js/
-│       ├── main.js              Entry point: opens videos, keeps screens in sync
-│       ├── core/                Shared basics
-│       │   ├── state.js         All editing choices (one object)
-│       │   ├── events.js        Tiny publish/subscribe hub between modules
-│       │   └── utils.js         DOM and formatting helpers
-│       ├── media/               Videos and the merged timeline
-│       │   ├── timeline.js      Clip list, ordering, timeline ↔ clip time
-│       │   ├── video.js         Loading, probing and seeking <video> elements
-│       │   └── player.js        Gap-free playback across clips (two-element player)
-│       ├── render/              Drawing a frame
-│       │   ├── renderer.js      WebGL: crop, zoom, mirror, colour, vignette, grain
-│       │   ├── filters.js       Filter presets and adjustment maths
-│       │   ├── geometry.js      Output shape, crop area, export sizes
-│       │   ├── overlays.js      Captions and image overlays
-│       │   └── compose.js       Puts a finished frame together
-│       ├── export/
-│       │   ├── gif-encoder.js   GIF encoder (palette, dithering, LZW) — pure, unit-tested
-│       │   └── exporters.js     Renders the timeline to GIF or video
-│       ├── platform/
-│       │   └── save.js          Saving: Android Gallery, Claude page, or browser download
-│       └── ui/                  Screens and controls
-│           ├── preview.js       Live preview, playback loop, touch gestures
-│           ├── trim.js          Trim bar
-│           ├── thumbnails.js    Film strip and filter previews
-│           ├── tabs.js          Bottom tab bar
-│           ├── busy.js          Progress overlay
-│           ├── export-sheet.js  Export options
-│           ├── result.js        Result sheet (save / share)
-│           └── panels/          One file per tool tab: clips, filters, adjust, crop, text, images, speed
-├── android/                     Native Android shell (Gradle project)
-│   └── app/
-│       ├── build.gradle         Bundles ../../web as the app's assets
-│       ├── debug.keystore       Shared development signing key (not secret)
-│       └── src/main/            Manifest, MainActivity.java, icons and theme
-├── tests/
-│   └── gif-encoder.test.js      Encoder tests (decodes the output and checks it)
-├── scripts/check-syntax.js      Parses every module (run in CI)
-├── package.json                 npm scripts: test, check, serve
-└── .github/workflows/build-apk.yml   CI: check → test → build APK → publish release
+app/src/main/java/com/adlha/app/
+├── MainActivity.kt           Home ⇄ editor navigation
+├── model/                    Pure Kotlin, unit-tested
+│   ├── Project.kt            The project: clips, layers, audio, canvas
+│   ├── ProjectEdits.kt       Every edit as a function Project → Project
+│   ├── Keyframes.kt          Keyframe interpolation
+│   ├── Filters.kt            Filter presets and colour-matrix maths
+│   ├── TransitionTiming.kt   Where transitions happen
+│   ├── History.kt            Undo / redo
+│   └── ProjectJson.kt        Drafts as JSON
+├── engine/                   Media3 rendering
+│   ├── CompositionFactory.kt Project → Media3 Composition (preview and export)
+│   ├── ColorEffect.kt        Filters/adjustments on the GPU (read live)
+│   ├── ChromaKeyEffect.kt    Green screen shader
+│   ├── TransitionEffects.kt  Fade / flash / zoom / slide / spin
+│   ├── LayerOverlay.kt       Text & stickers with keyframes
+│   ├── LayerBitmaps.kt       Draws text, emoji and pictures
+│   ├── AudioGain.kt          Volume and fades
+│   ├── Exporter.kt           MP4 and GIF export
+│   ├── GifEncoder.kt         GIF encoder (palette, dithering, LZW)
+│   ├── GallerySaver.kt       Saves to the Gallery, open/share
+│   ├── MediaProbe.kt         Reads size/length/rotation of picked files
+│   └── Thumbnails.kt         Timeline and draft thumbnails
+├── data/                     Drafts on disk, importing media, voice recording
+├── editor/EditorViewModel.kt Editor state, live preview, undo, autosave, export
+└── ui/                       Compose screens: home, editor (preview, timeline, toolbar, panels, export)
+
+app/src/test/                 JVM unit tests (edits, keyframes, filters, JSON, undo, GIF, transitions)
+app/src/androidTest/          On-device tests with real phone videos (assets/media):
+                              EngineTest exports files and checks pixels/length/sound,
+                              UiFlowTest walks through the app like a user, with screenshots
+scripts/run-device-tests.sh   Runs the device tests on an emulator and collects output
+.github/workflows/            build-apk.yml (unit tests + APK), device-tests.yml (emulator)
 ```
 
 ## Development
 
-Requires Node.js 20+ (for tests) and, for the Android app, JDK 17 + Android SDK
-(or just let GitHub build it).
+JDK 17 and the Android SDK (or Android Studio).
 
 ```bash
-npm run serve      # open http://localhost:8080 (ES modules need a web server, not file://)
-npm test           # GIF encoder tests
-npm run check      # syntax-check every module
-
-cd android && ./gradlew assembleRelease   # APK in android/app/build/outputs/apk/release/
+./gradlew testDebugUnitTest          # unit tests
+./gradlew assembleRelease            # APK in app/build/outputs/apk/release/
+./gradlew connectedDebugAndroidTest  # device tests on a connected phone/emulator
 ```
 
-### How it fits together
+Screenshots and frames from the latest device-test run are on the `test-results` branch.
 
-1. **Opening videos** – `main.js` reads each file (`media/video.js`), sorts the clips by
-   recording time, then by name (`media/timeline.js`), and lays them end to end.
-2. **Preview** – `ui/preview.js` plays the timeline with a `TimelinePlayer`, which keeps
-   the next clip loaded in a second `<video>` so clips switch without a gap.
-   Every frame goes through `render/compose.js`: WebGL look → images → caption.
-3. **Export** – `export/exporters.js` uses a second player:
-   - **GIF**: seeks frame by frame, renders, then `gif-encoder.js` builds a 256-colour
-     palette per frame (median cut, optional dithering) and compresses it with LZW.
-   - **Video**: plays in real time into a `MediaRecorder` (MP4 where supported, else WebM),
-     with sound.
-4. **Saving** – `platform/save.js` picks the right way to save for where the editor is running.
-
-### Publishing to Google Play (optional)
-
-Release builds use the shared development key unless these environment variables are set,
-for example from GitHub Actions secrets: `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`,
-`ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+The APK is signed with a shared development key (`app/debug.keystore`, not secret) so updates
+install over each other. For Google Play, set `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`,
+`ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.

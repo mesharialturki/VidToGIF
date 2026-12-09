@@ -3,7 +3,7 @@
 set -uo pipefail
 OUT=device-test-output
 mkdir -p "$OUT"
-PKG=com.videoeditor.app
+PKG=com.adlha.app
 
 adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb install -r -g app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
@@ -19,7 +19,7 @@ adb logcat -d > "$OUT/logcat.txt"
 
 # Human-readable summary
 grep -E "INSTRUMENTATION_STATUS: (class|test)=|INSTRUMENTATION_STATUS_CODE: -?[0-9]" "$OUT/instrumentation.txt" \
-  | paste - - - | sed -E 's/INSTRUMENTATION_STATUS: class=com.videoeditor.app.//; s/INSTRUMENTATION_STATUS: test=/./; s/INSTRUMENTATION_STATUS_CODE: //' \
+  | paste - - - | sed -E 's/INSTRUMENTATION_STATUS: class=com.adlha.app.//; s/INSTRUMENTATION_STATUS: test=/./; s/INSTRUMENTATION_STATUS_CODE: //' \
   | awk '{ code=$NF; if (code=="1") next; status = (code=="0") ? "PASS" : "FAIL"; print status, $1 $2 }' > "$OUT/summary.txt"
 cat "$OUT/summary.txt"
 
