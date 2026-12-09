@@ -55,6 +55,12 @@ class UiFlowTest {
     /** Taps a toolbar tool, scrolling the toolbar to it first (like a user would). */
     private fun tool(label: String) = compose.onNodeWithTag("tool:$label").performScrollTo().performClick()
 
+    /** Back to the main tools if a clip or layer's tools are showing. */
+    private fun closeSelectionTools() {
+        compose.waitForIdle()
+        if (compose.onAllNodesWithTag("tool:Close").fetchSemanticsNodes().isNotEmpty()) tool("Close")
+    }
+
     /** The preview as currently shown on screen. */
     private fun previewPixels(): android.graphics.Bitmap {
         compose.waitForIdle()
@@ -150,8 +156,8 @@ class UiFlowTest {
         compose.onNodeWithTag("editor:undo").performClick()
         waitFor(what = "undo back to two clips") { nodes("clip:").fetchSemanticsNodes().size == 2 }
 
-        // 6. Add text.
-        tool("Close")
+        // 6. Add text. (Undo may already have dropped the selection, leaving the main tools.)
+        closeSelectionTools()
         val whiteBefore = countPixels(previewPixels(), 0.6f, 0.9f) { Color.red(it) > 245 && Color.green(it) > 245 && Color.blue(it) > 245 }
         tool("Text")
         compose.onNodeWithTag("text:input").performTextClearance()
@@ -168,7 +174,7 @@ class UiFlowTest {
         screenshot("text-added")
 
         // 7. Filter on the clip under the playhead.
-        tool("Close")
+        closeSelectionTools()
         tool("Filters")
         // Each filter tile shows a picture of the clip.
         waitFor(10_000, "filter tiles show the clip") { compose.onAllNodesWithTag("filter-thumb", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
