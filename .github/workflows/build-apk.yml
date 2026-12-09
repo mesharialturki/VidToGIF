@@ -2,16 +2,26 @@ name: Build APK
 
 on:
   push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: write # needed to publish the APK on the Releases page
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Check and test the editor
+        run: |
+          npm run check
+          npm test
 
       - uses: actions/setup-java@v5
         with:
@@ -21,17 +31,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build the APK
+        working-directory: android
         run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
 
-      - name: Rename
-        run: cp app/build/outputs/apk/release/app-release.apk GIF-Studio.apk
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk GIF-Studio.apk
 
       - uses: actions/upload-artifact@v4
         with:
           name: GIF-Studio-APK
           path: GIF-Studio.apk
 
-      - name: Publish as a download (Releases page)
+      - name: Publish on the Releases page
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}

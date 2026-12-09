@@ -1,6 +1,8 @@
 package com.gifstudio.app;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.net.Uri;
@@ -28,8 +30,11 @@ import androidx.webkit.WebViewAssetLoader;
 import java.io.OutputStream;
 
 /**
- * GIF Studio: hosts the editor (app/src/main/assets/index.html) in a WebView.
- * Everything runs on the phone; the app needs no internet connection.
+ * GIF Studio: hosts the editor (the repository's web/ folder, bundled as app
+ * assets) in a WebView. Everything runs on the phone; no internet is needed.
+ *
+ * Native pieces: the photo/video picker, saving into the Gallery, the share
+ * sheet and the back button.
  */
 public class MainActivity extends ComponentActivity {
 
@@ -76,13 +81,12 @@ public class MainActivity extends ComponentActivity {
             }
         });
 
-        // Video / image picker for <input type="file">
+        // Video / image picker for <input type="file"> (one or several files)
         pickLauncher = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
                 result -> {
                     if (fileCallback == null) return;
-                    fileCallback.onReceiveValue(
-                            WebChromeClient.FileChooserParams.parseResult(result.getResultCode(), result.getData()));
+                    fileCallback.onReceiveValue(pickedUris(result.getResultCode(), result.getData()));
                     fileCallback = null;
                 });
 
@@ -94,15 +98,18 @@ public class MainActivity extends ComponentActivity {
                 String[] types = params.getAcceptTypes();
                 String type = (types != null && types.length > 0 && types[0] != null && !types[0].isEmpty())
                         ? types[0] : "*/*";
+                boolean multiple = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
                 Intent intent;
                 if (Build.VERSION.SDK_INT >= 33 && (type.startsWith("video/") || type.startsWith("image/"))) {
                     // Android 13+: the system photo & video picker
                     intent = new Intent(MediaStore.ACTION_PICK_IMAGES);
                     intent.setType(type);
+                    if (multiple) intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit());
                 } else {
                     intent = new Intent(Intent.ACTION_GET_CONTENT);
                     intent.addCategory(Intent.CATEGORY_OPENABLE);
                     intent.setType(type);
+                    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
                 }
                 try {
                     pickLauncher.launch(intent);
@@ -131,6 +138,18 @@ public class MainActivity extends ComponentActivity {
         });
 
         web.loadUrl(START_URL);
+    }
+
+    /** Reads one or several picked files from a picker result (null if cancelled). */
+    private static Uri[] pickedUris(int resultCode, Intent data) {
+        if (resultCode != Activity.RESULT_OK || data == null) return null;
+        ClipData clips = data.getClipData();
+        if (clips != null && clips.getItemCount() > 0) {
+            Uri[] uris = new Uri[clips.getItemCount()];
+            for (int i = 0; i < uris.length; i++) uris[i] = clips.getItemAt(i).getUri();
+            return uris;
+        }
+        return data.getData() != null ? new Uri[] { data.getData() } : null;
     }
 
     @Override
