@@ -1,4 +1,4 @@
-name: Build APK
+name: Build & test
 
 on:
   push:
@@ -6,46 +6,27 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # needed to publish the APK on the Releases page
+  contents: write # publish the APK on the Releases page
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '22'
-
-      - name: Check and test the editor
-        run: |
-          npm run check
-          npm test
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Build the APK
-        working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleRelease --no-daemon
-
-      - name: Name the APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk GIF-Studio.apk
-
+      - name: Unit tests and APK
+        run: chmod +x gradlew && ./gradlew --no-daemon testDebugUnitTest assembleRelease
+      - name: Test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-report
+          path: app/build/reports/tests/
       - uses: actions/upload-artifact@v4
         with:
-          name: GIF-Studio-APK
-          path: GIF-Studio.apk
-
-      - name: Publish on the Releases page
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: build-${{ github.run_number }}
-          name: GIF Studio (build ${{ github.run_number }})
-          body: Download **GIF-Studio.apk** below and open it on your Android phone to install.
-          files: GIF-Studio.apk
+          name: Video-Editor-APK
+          path: app/build/outputs/apk/release/app-release.apk

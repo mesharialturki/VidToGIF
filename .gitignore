@@ -1,14 +1,11 @@
-# Android / Gradle
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
-android/.idea/
+# Gradle / Android
+.gradle/
+build/
+local.properties
+.idea/
 *.iml
+captures/
+.kotlin/
 
-# Node
-node_modules/
-
-# OS / editors
+# OS
 .DS_Store
-.vscode/
