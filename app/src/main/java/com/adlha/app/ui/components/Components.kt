@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.adlha.app.ui.theme.AppColors
 
@@ -52,7 +51,7 @@ fun ToolButton(
 ) {
     Column(
         modifier = modifier
-            .widthIn(min = 64.dp)
+            .widthIn(min = 68.dp)
             .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 6.dp, vertical = 8.dp)
@@ -66,7 +65,7 @@ fun ToolButton(
             style = MaterialTheme.typography.labelSmall,
             color = if (enabled) (if (highlighted) AppColors.Accent else AppColors.TextDim) else AppColors.TextDim.copy(alpha = 0.35f),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
             textAlign = TextAlign.Center,
         )
     }

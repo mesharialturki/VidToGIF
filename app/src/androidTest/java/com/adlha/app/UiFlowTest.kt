@@ -1,6 +1,8 @@
 package com.adlha.app
 
 import android.content.ContentValues
+import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.compose.ui.test.SemanticsMatcher
@@ -9,6 +11,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -45,6 +48,25 @@ class UiFlowTest {
     private fun screenshot(name: String) {
         compose.waitForIdle()
         device.takeScreenshot(File(TestMedia.outputDir, "ui-%02d-%s.png".format(++shot, name)))
+    }
+
+    /** Taps a toolbar tool, scrolling the toolbar to it first (like a user would). */
+    private fun tool(label: String) = compose.onNodeWithTag("tool:$label").performScrollTo().performClick()
+
+    /** The preview as currently shown on screen. */
+    private fun previewPixels(): android.graphics.Bitmap {
+        compose.waitForIdle()
+        val file = File(TestMedia.outputDir, "tmp-screen.png")
+        device.takeScreenshot(file)
+        val screen = BitmapFactory.decodeFile(file.absolutePath)
+        val b = compose.onNodeWithTag("preview").fetchSemanticsNode().boundsInWindow
+        return android.graphics.Bitmap.createBitmap(screen, b.left.toInt(), b.top.toInt(), b.width.toInt(), b.height.toInt())
+    }
+
+    private fun countPixels(bmp: android.graphics.Bitmap, y0: Float, y1: Float, test: (Int) -> Boolean): Int {
+        var n = 0
+        for (y in (bmp.height * y0).toInt() until (bmp.height * y1).toInt() step 2) for (x in 0 until bmp.width step 2) if (test(bmp.getPixel(x, y))) n++
+        return n
     }
 
     private fun tagStartsWith(prefix: String) = SemanticsMatcher("testTag starts with $prefix") {
@@ -106,6 +128,8 @@ class UiFlowTest {
         waitFor(60_000, "two clips on the timeline") { nodes("clip:").fetchSemanticsNodes().size == 2 }
         val total = compose.onNodeWithTag("editor:time").fetchSemanticsNode().config[SemanticsProperties.Text].joinToString()
         assertTrue("total length shown ($total)", total.contains("/ 0:24."))
+        // The first frame must show without pressing play.
+        waitFor(15_000, "first frame in the preview") { previewPixels().mean(0f, 0f, 1f, 1f).luma() > 15 }
         screenshot("editor-two-clips")
 
         // 4. Play for a moment: the time moves.
@@ -118,23 +142,28 @@ class UiFlowTest {
 
         // 5. Select a clip, split it, undo.
         nodes("clip:")[0].performClick()
-        compose.onNodeWithTag("tool:Split").performClick()
+        tool("Split")
         waitFor(what = "split into three clips") { nodes("clip:").fetchSemanticsNodes().size == 3 }
         screenshot("after-split")
         compose.onNodeWithTag("editor:undo").performClick()
         waitFor(what = "undo back to two clips") { nodes("clip:").fetchSemanticsNodes().size == 2 }
 
         // 6. Add text.
-        compose.onNodeWithTag("tool:Close").performClick()
-        compose.onNodeWithTag("tool:Text").performClick()
+        tool("Close")
+        val whiteBefore = countPixels(previewPixels(), 0.6f, 0.9f) { Color.red(it) > 245 && Color.green(it) > 245 && Color.blue(it) > 245 }
+        tool("Text")
         compose.onNodeWithTag("text:input").performTextReplacement("Hello from the test")
         compose.onNodeWithTag("panel:done").performClick()
         waitFor(what = "text layer on the timeline") { nodes("layer:").fetchSemanticsNodes().isNotEmpty() }
+        // The white outlined text is drawn on the preview (default position: lower part).
+        waitFor(10_000, "text visible on the preview") {
+            countPixels(previewPixels(), 0.6f, 0.9f) { Color.red(it) > 245 && Color.green(it) > 245 && Color.blue(it) > 245 } > whiteBefore + 200
+        }
         screenshot("text-added")
 
         // 7. Filter on the clip under the playhead.
-        compose.onNodeWithTag("tool:Close").performClick()
-        compose.onNodeWithTag("tool:Filters").performClick()
+        tool("Close")
+        tool("Filters")
         compose.onNodeWithTag("filter:vivid").performClick()
         screenshot("filter-vivid")
         compose.onNodeWithTag("panel:done").performClick()

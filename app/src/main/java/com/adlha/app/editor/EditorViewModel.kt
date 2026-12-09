@@ -104,6 +104,11 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _state.update { it.copy(isPlaying = isPlaying) }
             }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                // After a (re)build while paused, show the frame under the playhead right away.
+                if (playbackState == Player.STATE_READY && !playWhenReady) redrawIfPaused()
+            }
         })
     }
 

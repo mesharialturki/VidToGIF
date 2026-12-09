@@ -79,11 +79,14 @@ object Filters {
             val mix = FloatArray(9) { i -> sepia[i] * look.sepia + (if (i % 4 == 0) 1f else 0f) * (1 - look.sepia) }
             m = multiply3(mix, m)
         }
-        var offset = floatArrayOf(
-            look.warmth * 0.09f + look.tint * 0.04f,
-            look.warmth * 0.015f - look.tint * 0.04f,
-            -look.warmth * 0.09f + look.tint * 0.04f,
+        // Warmth (orange ↔ blue) and tint (magenta) scale the channels, so black stays black.
+        val gains = floatArrayOf(
+            1f + look.warmth * 0.18f + look.tint * 0.06f,
+            1f + look.warmth * 0.03f - look.tint * 0.08f,
+            1f - look.warmth * 0.18f + look.tint * 0.06f,
         )
+        m = FloatArray(9) { m[it] * gains[it / 3] }
+        var offset = floatArrayOf(0f, 0f, 0f)
         val c = look.contrast
         m = FloatArray(9) { m[it] * c }
         offset = FloatArray(3) { offset[it] * c + 0.5f * (1 - c) + look.brightness }

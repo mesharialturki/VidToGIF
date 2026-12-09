@@ -184,6 +184,7 @@ class EngineTest {
         for (id in listOf("vivid", "pop", "drama")) assertTrue("$id boosts colour\n$report", sky(id).saturation() > sky("none").saturation() + 5)
         val warmth = { id: String -> sky(id)[0] - sky(id)[2] }
         for (id in listOf("warm", "golden")) assertTrue("$id warms\n$report", warmth(id) > warmth("none") + 8)
+        for (id in listOf("warm", "golden", "cool")) assertTrue("$id keeps black black\n$report", black(id).luma() < 6)
         assertTrue("cool cools\n$report", warmth("cool") < warmth("none") - 8)
         assertTrue("sepia browns the sky\n$report", sky("sepia")[0] > sky("sepia")[2])
         for (id in listOf("fade", "vintage", "film", "dreamy")) assertTrue("$id lifts blacks\n$report", black(id).luma() > black("none").luma() + 6)
