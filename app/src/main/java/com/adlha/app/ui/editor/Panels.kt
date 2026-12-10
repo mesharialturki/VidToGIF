@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -322,7 +324,13 @@ private fun SectionLabel(text: String) {
 @Composable
 private fun TextPanel(viewModel: EditorViewModel, state: EditorUiState, done: () -> Unit) {
     val layer = state.selectedLayer as? TextLayer ?: return
-    PanelHeader("Text", done)
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    PanelHeader("Text") {
+        keyboard?.hide()
+        focus.clearFocus()
+        done()
+    }
     OutlinedTextField(
         value = layer.text,
         onValueChange = { text -> viewModel.updateText { it.copy(text = text) } },

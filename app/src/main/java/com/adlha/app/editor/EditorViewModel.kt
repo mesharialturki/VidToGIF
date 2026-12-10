@@ -387,8 +387,14 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
      * Layers: text, stickers, overlay videos
      * ---------------------------------------------------------------------------------------- */
 
+    /**
+     * Where a new text or sticker starts: a little before the playhead, so it is already on the
+     * frame being shown (that frame's time is at or just before the playhead).
+     */
+    private fun layerStartUs() = (_state.value.positionUs - 100_000).coerceAtLeast(0)
+
     fun addText() {
-        val (project, layer) = ProjectEdits.addText(project, _state.value.positionUs, "Your text")
+        val (project, layer) = ProjectEdits.addText(project, layerStartUs(), "Your text")
         apply(project, record = true)
         _state.update { it.copy(selection = Selection.OfLayer(layer.id), panel = Panel.TEXT) }
     }
@@ -400,14 +406,14 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
     }
 
     fun addEmoji(emoji: String) {
-        val (project, layer) = ProjectEdits.addSticker(project, _state.value.positionUs, emoji = emoji)
+        val (project, layer) = ProjectEdits.addSticker(project, layerStartUs(), emoji = emoji)
         apply(project, record = true)
         _state.update { it.copy(selection = Selection.OfLayer(layer.id), panel = Panel.NONE) }
     }
 
     fun addImageSticker(uri: Uri) {
         MediaImport.keepAccess(app, uri)
-        val (project, layer) = ProjectEdits.addSticker(project, _state.value.positionUs, imageUri = uri.toString())
+        val (project, layer) = ProjectEdits.addSticker(project, layerStartUs(), imageUri = uri.toString())
         apply(project, record = true)
         _state.update { it.copy(selection = Selection.OfLayer(layer.id), panel = Panel.NONE) }
     }
