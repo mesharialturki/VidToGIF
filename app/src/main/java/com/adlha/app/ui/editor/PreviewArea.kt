@@ -23,7 +23,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -59,7 +58,7 @@ fun PreviewArea(viewModel: EditorViewModel, state: EditorUiState, modifier: Modi
     val touchSlop = LocalViewConfiguration.current.touchSlop
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        Box(Modifier.aspectRatio(aspect).background(Color.Black).onSizeChanged { viewModel.onPreviewResized() }.testTag("preview")) {
+        Box(Modifier.aspectRatio(aspect).background(Color.Black).testTag("preview")) {
             if (project.clips.isNotEmpty()) VideoSurface(viewModel, canvas.width, canvas.height)
 
             Canvas(

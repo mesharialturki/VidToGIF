@@ -103,8 +103,7 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
     private val _state = MutableStateFlow(EditorUiState(project = history.current))
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
 
-    val player: CompositionPlayer = CompositionPlayer.Builder(application)
-        .build().apply {
+    val player: CompositionPlayer = CompositionPlayer.Builder(application).build().apply {
         addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
                 _state.update { it.copy(isPlaying = isPlaying) }
@@ -119,19 +118,10 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
                     scheduleRebuild()
                 }
             }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                // After a (re)build while paused, show the frame under the playhead right away.
-                if (playbackState == Player.STATE_READY && redrawWhenReady) {
-                    redrawWhenReady = false
-                    if (!playWhenReady) redrawIfPaused(delayMs = 150)
-                }
-            }
         })
     }
 
     private var lastStructure: Any? = null
-    private var redrawWhenReady = false
     private var lastRecoveryMs = 0L
     private var scrubbing = false
     private var rebuildJob: Job? = null
@@ -231,7 +221,6 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
     )
 
     private fun scheduleRebuild() {
-        redrawJob?.cancel()
         rebuildJob?.cancel()
         rebuildJob = viewModelScope.launch {
             delay(120) // coalesce quick successive edits
@@ -250,31 +239,16 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
         val composition = factory.build(project, live, RenderSpec(size.width, size.height, forPreview = true))
         val positionMs = (_state.value.positionUs / 1000).coerceIn(0, maxOf(0, project.durationUs / 1000 - 1))
         player.setComposition(composition, positionMs)
-        redrawWhenReady = true
         player.prepare()
     }
 
     /**
-     * While paused, renders the current frame again so live edits (filters, text, moves) and size
-     * changes show at once. Seeking in place decodes a fresh frame at the preview's real size.
+     * While paused, shows live edits (filters, text, moves) at once by building the preview again;
+     * it opens on the frame under the playhead. Quick successive edits are coalesced.
      */
-    private fun redrawIfPaused(delayMs: Long = 40) {
-        redrawJob?.cancel()
-        redrawJob = viewModelScope.launch {
-            delay(delayMs)
-            if (player.isPlaying || scrubbing || player.playbackState == Player.STATE_IDLE) return@launch
-            if (rebuildJob?.isActive == true) return@launch // the rebuild shows a fresh frame anyway
-            // A seek to the exact same position is skipped by the player, so step 1 ms back and
-            // forth: a fresh frame is decoded and the playhead doesn't drift.
-            nudge = -nudge
-            player.seekTo((player.currentPosition + nudge).coerceAtLeast(0))
-        }
+    private fun redrawIfPaused() {
+        if (!player.isPlaying && !scrubbing) scheduleRebuild()
     }
-    private var nudge = 1L
-    private var redrawJob: kotlinx.coroutines.Job? = null
-
-    /** The preview's size changed (e.g. a panel opened or closed). */
-    fun onPreviewResized() = redrawIfPaused(delayMs = 120)
 
     fun togglePlay() {
         if (player.isPlaying) {
