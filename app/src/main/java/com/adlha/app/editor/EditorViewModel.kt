@@ -244,11 +244,14 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
 
     /** Redraws the paused frame after the preview's size changed (e.g. a panel opened). */
     fun onPreviewResized() {
-        viewModelScope.launch {
-            delay(80)
-            redrawIfPaused()
+        resizeJob?.cancel()
+        resizeJob = viewModelScope.launch {
+            delay(120)
+            // A replayed frame keeps the old size, so decode the current frame again instead.
+            if (!player.isPlaying && player.playbackState != Player.STATE_IDLE) player.seekTo(player.currentPosition)
         }
     }
+    private var resizeJob: kotlinx.coroutines.Job? = null
 
     fun togglePlay() {
         if (player.isPlaying) {
