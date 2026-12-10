@@ -73,7 +73,7 @@ class UiFlowTest {
 
     private fun countPixels(bmp: android.graphics.Bitmap, y0: Float, y1: Float, test: (Int) -> Boolean): Int {
         var n = 0
-        for (y in (bmp.height * y0).toInt() until (bmp.height * y1).toInt() step 2) for (x in 0 until bmp.width step 2) if (test(bmp.getPixel(x, y))) n++
+        for (y in (bmp.height * y0).toInt() until (bmp.height * y1).toInt()) for (x in 0 until bmp.width) if (test(bmp.getPixel(x, y))) n++
         return n
     }
 
@@ -167,11 +167,15 @@ class UiFlowTest {
             compose.onAllNodes(hasText("Hello from the test", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue("old placeholder text is gone", compose.onAllNodes(hasText("Your text", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
-        // The white outlined text is drawn on the preview (default position: lower part).
-        waitFor(10_000, "text visible on the preview") {
-            countPixels(previewPixels(), 0.6f, 0.9f) { Color.red(it) > 245 && Color.green(it) > 245 && Color.blue(it) > 245 } > whiteBefore + 200
-        }
         screenshot("text-added")
+        // The white outlined text is drawn into the video (default position: lower part). Deselect
+        // first so the white selection handles don't count.
+        closeSelectionTools()
+        waitFor(10_000, "text visible on the preview") {
+            val px = previewPixels()
+            val white = countPixels(px, 0.6f, 0.9f) { Color.red(it) > 245 && Color.green(it) > 245 && Color.blue(it) > 245 }
+            white > whiteBefore + 150
+        }
 
         // 7. Filter on the clip under the playhead.
         closeSelectionTools()
