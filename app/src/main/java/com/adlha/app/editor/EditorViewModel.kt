@@ -104,8 +104,6 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
 
     val player: CompositionPlayer = CompositionPlayer.Builder(application)
-        // Keeps the last frame so it can be redrawn with new effect settings while paused.
-        .experimentalSetEnableReplayableCache(true)
         .build().apply {
         addListener(object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -114,12 +112,17 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
 
             override fun onPlaybackStateChanged(playbackState: Int) {
                 // After a (re)build while paused, show the frame under the playhead right away.
-                if (playbackState == Player.STATE_READY && !playWhenReady) redrawIfPaused()
+                if (playbackState == Player.STATE_READY && redrawWhenReady) {
+                    redrawWhenReady = false
+                    if (!playWhenReady) redrawIfPaused()
+                }
             }
         })
     }
 
     private var lastStructure: Any? = null
+    private var redrawWhenReady = false
+    private var scrubbing = false
     private var rebuildJob: Job? = null
     private var saveJob: Job? = null
     private var exportJob: Job? = null
@@ -235,23 +238,25 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
         val composition = factory.build(project, live, RenderSpec(size.width, size.height, forPreview = true))
         val positionMs = (_state.value.positionUs / 1000).coerceIn(0, maxOf(0, project.durationUs / 1000 - 1))
         player.setComposition(composition, positionMs)
+        redrawWhenReady = true
         player.prepare()
     }
 
-    private fun redrawIfPaused() {
-        if (!player.isPlaying) runCatching { player.experimentalRedrawLastFrame() }
-    }
-
-    /** Redraws the paused frame after the preview's size changed (e.g. a panel opened). */
-    fun onPreviewResized() {
-        resizeJob?.cancel()
-        resizeJob = viewModelScope.launch {
-            delay(120)
-            // A replayed frame keeps the old size, so decode the current frame again instead.
-            if (!player.isPlaying && player.playbackState != Player.STATE_IDLE) player.seekTo(player.currentPosition)
+    /**
+     * While paused, renders the current frame again so live edits (filters, text, moves) and size
+     * changes show at once. Seeking in place decodes a fresh frame at the preview's real size.
+     */
+    private fun redrawIfPaused(delayMs: Long = 40) {
+        redrawJob?.cancel()
+        redrawJob = viewModelScope.launch {
+            delay(delayMs)
+            if (!player.isPlaying && !scrubbing && player.playbackState != Player.STATE_IDLE) player.seekTo(player.currentPosition)
         }
     }
-    private var resizeJob: kotlinx.coroutines.Job? = null
+    private var redrawJob: kotlinx.coroutines.Job? = null
+
+    /** The preview's size changed (e.g. a panel opened or closed). */
+    fun onPreviewResized() = redrawIfPaused(delayMs = 120)
 
     fun togglePlay() {
         if (player.isPlaying) {
@@ -272,6 +277,7 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
 
     /** While the timeline is being dragged, seeks are made fast and approximate. */
     fun setScrubbing(scrubbing: Boolean) {
+        this.scrubbing = scrubbing
         runCatching { player.setScrubbingModeEnabled(scrubbing) }
     }
 
