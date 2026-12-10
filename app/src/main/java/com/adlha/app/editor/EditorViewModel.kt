@@ -114,7 +114,7 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
                 // After a (re)build while paused, show the frame under the playhead right away.
                 if (playbackState == Player.STATE_READY && redrawWhenReady) {
                     redrawWhenReady = false
-                    if (!playWhenReady) redrawIfPaused()
+                    if (!playWhenReady) redrawIfPaused(delayMs = 150)
                 }
             }
         })
@@ -250,9 +250,14 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
         redrawJob?.cancel()
         redrawJob = viewModelScope.launch {
             delay(delayMs)
-            if (!player.isPlaying && !scrubbing && player.playbackState != Player.STATE_IDLE) player.seekTo(player.currentPosition)
+            if (player.isPlaying || scrubbing || player.playbackState == Player.STATE_IDLE) return@launch
+            // A seek to the exact same position is skipped by the player, so step 1 ms back and
+            // forth: a fresh frame is decoded and the playhead doesn't drift.
+            nudge = -nudge
+            player.seekTo((player.currentPosition + nudge).coerceAtLeast(0))
         }
     }
+    private var nudge = 1L
     private var redrawJob: kotlinx.coroutines.Job? = null
 
     /** The preview's size changed (e.g. a panel opened or closed). */
