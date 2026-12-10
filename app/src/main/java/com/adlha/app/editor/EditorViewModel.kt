@@ -110,6 +110,16 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
                 _state.update { it.copy(isPlaying = isPlaying) }
             }
 
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                // e.g. a decoder that was slow to release on a rebuild. Build the preview again
+                // rather than leaving it stuck; at most once every few seconds.
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastRecoveryMs > 3_000) {
+                    lastRecoveryMs = now
+                    scheduleRebuild()
+                }
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
                 // After a (re)build while paused, show the frame under the playhead right away.
                 if (playbackState == Player.STATE_READY && redrawWhenReady) {
@@ -122,6 +132,7 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
 
     private var lastStructure: Any? = null
     private var redrawWhenReady = false
+    private var lastRecoveryMs = 0L
     private var scrubbing = false
     private var rebuildJob: Job? = null
     private var saveJob: Job? = null
@@ -220,6 +231,7 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
     )
 
     private fun scheduleRebuild() {
+        redrawJob?.cancel()
         rebuildJob?.cancel()
         rebuildJob = viewModelScope.launch {
             delay(120) // coalesce quick successive edits
@@ -251,6 +263,7 @@ class EditorViewModel(application: Application, projectId: String) : AndroidView
         redrawJob = viewModelScope.launch {
             delay(delayMs)
             if (player.isPlaying || scrubbing || player.playbackState == Player.STATE_IDLE) return@launch
+            if (rebuildJob?.isActive == true) return@launch // the rebuild shows a fresh frame anyway
             // A seek to the exact same position is skipped by the player, so step 1 ms back and
             // forth: a fresh frame is decoded and the playhead doesn't drift.
             nudge = -nudge
