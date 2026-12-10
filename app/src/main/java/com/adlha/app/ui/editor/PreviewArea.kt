@@ -28,7 +28,11 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.compose.PlayerSurface
+import android.view.SurfaceView
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
 import com.adlha.app.editor.EditorUiState
 import com.adlha.app.editor.EditorViewModel
 import com.adlha.app.editor.Selection
@@ -56,7 +60,7 @@ fun PreviewArea(viewModel: EditorViewModel, state: EditorUiState, modifier: Modi
 
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         Box(Modifier.aspectRatio(aspect).background(Color.Black).onSizeChanged { viewModel.onPreviewResized() }.testTag("preview")) {
-            if (project.clips.isNotEmpty()) PlayerSurface(player = viewModel.player, modifier = Modifier.fillMaxSize())
+            if (project.clips.isNotEmpty()) VideoSurface(viewModel, canvas.width, canvas.height)
 
             Canvas(
                 Modifier
@@ -158,4 +162,25 @@ private fun layerAt(viewModel: EditorViewModel, state: EditorUiState, point: Off
         val ry = dx * sin(angle) + dy * cos(angle)
         abs(rx) <= box.width / 2 + slack && abs(ry) <= box.height / 2 + slack
     }
+}
+
+/**
+ * The player's output. The surface keeps a fixed buffer size (the preview canvas) and Android
+ * scales it to fit the view, so opening a panel or the keyboard never leaves a stale or
+ * wrongly-sized frame on screen.
+ */
+@UnstableApi
+@Composable
+private fun VideoSurface(viewModel: EditorViewModel, width: Int, height: Int) {
+    val context = LocalContext.current
+    val view = remember { SurfaceView(context) }
+    DisposableEffect(view) {
+        viewModel.player.setVideoSurfaceView(view)
+        onDispose { viewModel.player.clearVideoSurfaceView(view) }
+    }
+    AndroidView(
+        factory = { view },
+        modifier = Modifier.fillMaxSize(),
+        update = { it.holder.setFixedSize(width, height) },
+    )
 }
